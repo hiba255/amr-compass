@@ -11,7 +11,8 @@ __pycache__/
 
 # Base vectorielle (recalculée à partir des PDF)
 chroma_db/
-
+#Base de donnees
+data/
 # Fichiers système / éditeur
 .DS_Store
 Thumbs.db

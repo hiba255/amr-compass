@@ -4,16 +4,17 @@ parser.py — ÉTAPE 2 du pipeline RAG : Parsing & Preprocessing.
 Rôle : transformer chaque PDF en "blocs" propres, prêts à être découpés en chunks.
 Deux types de blocs :
   - type="text"  : le texte normal d'une page (hors tableaux), nettoyé ;
-  - type="table" : UNE ligne de tableau, réécrite en phrase "colonne : valeur | ...".
+  - type="table" : UNE ligne de tableau, avec le rappel des colonnes et ses cellules dans l'ordre.
 
 Pourquoi traiter les tableaux à part ?
 Si on lit un tableau comme du texte normal, les colonnes se mélangent et on perd
-le lien entre un chiffre et sa colonne. En réécrivant chaque ligne avec le nom
-des colonnes, chaque chiffre garde son sens.
+le lien entre un chiffre et ce qu'il mesure. En gardant chaque ligne entière,
+un chiffre reste avec son activité et son indicateur.
 """
 
 import json
 import re
+import textwrap
 
 import pdfplumber
 
@@ -252,7 +253,9 @@ if __name__ == "__main__":
     # Affichage de vérification (captures Q4/Q5 de la fiche-réponse)
     print("\n--- Exemple de bloc TEXTE ---")
     ex = next(b for b in blocks if b["doc_id"] == "PAN_TN_2019" and b["page"] == 9)
-    print(f"[{ex['doc_id']} | page {ex['page']} | {ex['type']}]\n{ex['content'][:600]}...")
+    print(f"[{ex['doc_id']} | page {ex['page']} | {ex['type']}]")
+    print(textwrap.fill(ex["content"][:600] + "...", width=100))
     print("\n--- Exemple de ligne de TABLEAU ---")
     ex = next(b for b in blocks if b["type"] == "table" and "60,9" in b["content"])
-    print(f"[{ex['doc_id']} | page {ex['page']} | {ex['type']}]\n{ex['content']}")
+    print(f"[{ex['doc_id']} | page {ex['page']} | {ex['type']}]")
+    print(textwrap.fill(ex["content"], width=100))

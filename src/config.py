@@ -56,6 +56,19 @@ CORPUS = [
     },
 ]
 
+# --- Chunking ----------------------------------------------------------------
+# 1000 caractères ≈ 150-250 mots : assez pour contenir une idée complète,
+# assez court pour que la recherche reste précise.
+CHUNK_SIZE = 1000
+# 150 caractères répétés entre 2 chunks voisins : une phrase coupée à la frontière
+# reste compréhensible dans au moins un des deux chunks.
+CHUNK_OVERLAP = 150
+# Une ligne de tableau reste entière jusqu'à 1500 caractères (pour ne pas séparer
+# un chiffre de son indicateur).
+TABLE_MAX_SIZE = 1500
+# Chunks plus courts que ça = bruit (numéro de page isolé "13", en-tête vide) -> supprimés.
+MIN_CHUNK_CHARS = 25
+
 # --- Contrôle qualité de l'extraction ----------------------------------------
 # Si moins de 3 % des mots d'une page sont des "mots outils" courants (le, de, the, of...),
 # le texte est probablement illisible (problème d'encodage de police).

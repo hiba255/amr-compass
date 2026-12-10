@@ -1,1 +1,2 @@
 pdfplumber==0.11.10
+langchain-text-splitters==1.2.0
