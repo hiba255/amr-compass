@@ -1,10 +1,9 @@
-# AMR Compass 🧭
+# AMR Compass 
 
 **A RAG assistant on antimicrobial resistance (AMR) in Tunisia**, built on official public documents (Tunisian National Action Plan, WHO, EMHJ).
 It answers questions **with its sources (document + page + year)** and says when the information is not in the corpus.
 
-> Mini-project — Module *Prompt Engineering & Agentic AI* (5th year, Computer Engineering – Data Science).
-> ⚠️ Educational tool for antimicrobial stewardship. Not a prescribing tool.
+> ⚠️ Educational tool. Not a prescribing tool.
 
 ## Corpus
 
