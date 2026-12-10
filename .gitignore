@@ -1,0 +1,19 @@
+# Secrets : ne jamais pousser les clés API
+.env
+
+# Environnement virtuel Python
+.venv/
+venv/
+
+# Fichiers générés automatiquement par Python
+__pycache__/
+*.pyc
+
+# Base vectorielle (recalculée à partir des PDF)
+chroma_db/
+
+# Fichiers système / éditeur
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
