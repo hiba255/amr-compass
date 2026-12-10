@@ -1,8 +1,7 @@
-# AMR Compass 🧭
+# AMR Compass 
 
 **A RAG assistant on antimicrobial resistance (AMR) in Tunisia**, built on official public documents (Tunisian National Action Plan, WHO, EMHJ).
 It answers questions **with its sources (document + page + year)** and says when the information is not in the corpus.
-
 
 > ⚠️ Educational tool. Not a prescribing tool.
 
@@ -21,7 +20,7 @@ It answers questions **with its sources (document + page + year)** and says when
 |---|---|---|
 | 1. Loading | `src/loader.py` | `load_documents()` |
 | 2. Parsing & preprocessing | `src/parser.py` | `extract_text()`, `extract_tables()`, `clean_text()`, `is_garbled()` |
-| 3. Chunking & metadata | `src/chunker.py` | `chunk_documents()` |
+| 3. Chunking & metadata | `src/chunker.py` | *(coming)* |
 | 4. Embeddings & indexing | `src/indexer.py` | *(coming)* |
 | 5. Retrieval | `src/retriever.py` | *(coming)* |
 | 6. Prompt & generation | `src/generator.py` | *(coming)* |
@@ -43,5 +42,4 @@ pip install -r requirements.txt
 ```bash
 python -m src.loader    # step 1: list loaded documents
 python -m src.parser    # step 2: extract text + tables -> data/processed/blocks.jsonl
-python -m src.chunker   # step 3: split into chunks + metadata -> data/processed/chunks.jsonl
 ```
