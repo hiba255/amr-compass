@@ -69,6 +69,21 @@ TABLE_MAX_SIZE = 1500
 # Chunks plus courts que ça = bruit (numéro de page isolé "13", en-tête vide) -> supprimés.
 MIN_CHUNK_CHARS = 25
 
+# --- Embeddings (étape 4) ----------------------------------------------------
+# Modèle servi en local par Ollama : multilingue (100+ langues), 300M paramètres.
+EMBED_MODEL = "embeddinggemma"
+EMBED_DIM = 768
+# EmbeddingGemma attend un préfixe différent pour les questions et pour les documents
+# (recommandation officielle de la fiche du modèle).
+QUERY_PREFIX = "task: search result | query: "
+DOC_PREFIX = "title: {title} | text: "
+EMBED_BATCH_SIZE = 16  # nb de chunks envoyés à Ollama en une fois
+
+# --- Vector store (étape 4) --------------------------------------------------
+VECTOR_DIR = ROOT_DIR / "vector_store"
+INDEX_PATH = VECTOR_DIR / "index.faiss"          # les vecteurs
+METADATA_PATH = VECTOR_DIR / "metadata.jsonl"    # le chunk + ses métadonnées, même ordre que l'index
+
 # --- Contrôle qualité de l'extraction ----------------------------------------
 # Si moins de 3 % des mots d'une page sont des "mots outils" courants (le, de, the, of...),
 # le texte est probablement illisible (problème d'encodage de police).
