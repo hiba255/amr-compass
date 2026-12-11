@@ -23,7 +23,7 @@ import time
 
 import ollama
 
-from src.config import INSUFFICIENT_MSG, KEEP_ALIVE, LLM_MODEL, LLM_OPTIONS, TOP_K
+from src.config import INSUFFICIENT_MSG, KEEP_ALIVE, LLM_FALLBACK, LLM_MODEL, LLM_OPTIONS, TOP_K
 from src.retriever import format_source, has_enough_context, retrieve
 
 # Consignes données au LLM (le "system prompt").
@@ -31,10 +31,17 @@ SYSTEM_PROMPT = f"""Tu es AMR Compass, un assistant documentaire sur la résista
 Règles obligatoires :
 1. Réponds UNIQUEMENT à partir du CONTEXTE fourni. N'utilise pas tes connaissances personnelles.
 2. Après chaque information, cite sa source avec son numéro entre crochets, par exemple [1] ou [2][3].
+   N'utilise que les numéros présents dans le CONTEXTE.
 3. Quand tu donnes un chiffre, précise son année et le document dont il vient.
-   Si deux sources de dates différentes donnent des chiffres différents, présente les deux avec leur année.
+   Si deux sources de dates différentes donnent des chiffres différents, présente les deux avec leur année,
+   du plus ancien au plus récent.
+   Si un passage compare plusieurs pays, garde le chiffre de la Tunisie et ignore les autres pays
+   (sauf si la QUESTION les demande).
 4. Si le CONTEXTE ne contient pas la réponse, écris exactement : "{INSUFFICIENT_MSG}"
 5. Réponds dans la langue de la QUESTION, de façon claire et concise (5 phrases maximum).
+   Commence par la réponse directe. Relis TOUS les passages : si plusieurs passages donnent
+   un chiffre qui répond à la question, cite-les TOUS avec leur année.
+   N'ajoute pas d'informations qui ne répondent pas à la question.
 6. Tu es un outil éducatif : ne donne jamais de prescription ni de posologie pour un patient."""
 
 # Gabarit du message utilisateur : chunks numérotés + question.
@@ -67,22 +74,42 @@ def cited_sources(answer: str, chunks: list[dict]) -> list[dict]:
 
     Les numéros qui ne correspondent à aucun chunk (source inventée) sont ignorés.
     """
-    numbers = sorted({int(n) for n in re.findall(r"\[(\d+)\]", answer)})
+    # Accepte [1], [2][3] et aussi les groupes comme [1, 2] ou [1-3].
+    numbers = set()
+    for group in re.findall(r"\[([\d,\s\-–]+)\]", answer):
+        for part in re.split(r"[,\s]+", group.strip()):
+            if re.fullmatch(r"\d+[-–]\d+", part):
+                a, b = map(int, re.split(r"[-–]", part))
+                numbers.update(range(a, b + 1))
+            elif part.isdigit():
+                numbers.add(int(part))
+    numbers = sorted(numbers)
     return [chunks[n - 1] for n in numbers if 1 <= n <= len(chunks)]
 
 
-def generate_answer(question: str, k: int = TOP_K, model: str = LLM_MODEL) -> dict:
+def resolve_model(preferred: str = LLM_MODEL) -> str:
+    """Renvoie le modèle à utiliser : le préféré s'il est installé dans Ollama, sinon le plan B."""
+    try:
+        installed = {m["model"] for m in ollama.list()["models"]}
+    except Exception:
+        return preferred           # Ollama injoignable : l'erreur sera affichée à l'appel
+    names = installed | {name.split(":")[0] for name in installed}
+    return preferred if preferred in names else LLM_FALLBACK
+
+
+def generate_answer(question: str, k: int = TOP_K, model: str | None = None) -> dict:
     """Pipeline complet : retrieval -> (contrôle) -> prompt -> LLM -> réponse + sources.
 
-    Retourne {question, answer, sources, chunks, insufficient, seconds}.
+    Retourne {question, answer, sources, chunks, insufficient, seconds, model}.
     """
     t0 = time.time()
+    model = model or resolve_model()
     chunks = retrieve(question, k)
 
     # Protection n°1 : pas assez de contexte pertinent -> on n'appelle pas le LLM
     if not has_enough_context(chunks):
         return {"question": question, "answer": INSUFFICIENT_MSG, "sources": [],
-                "chunks": chunks, "insufficient": True, "seconds": time.time() - t0}
+                "chunks": chunks, "insufficient": True, "seconds": time.time() - t0, "model": model}
 
     response = ollama.chat(model=model, messages=build_prompt(question, chunks),
                            options=LLM_OPTIONS, keep_alive=KEEP_ALIVE)
@@ -91,13 +118,13 @@ def generate_answer(question: str, k: int = TOP_K, model: str = LLM_MODEL) -> di
     insufficient = INSUFFICIENT_MSG.split(":")[0] in answer   # le LLM a lui-même refusé
     sources = [] if insufficient else cited_sources(answer, chunks)
     return {"question": question, "answer": answer, "sources": sources,
-            "chunks": chunks, "insufficient": insufficient, "seconds": time.time() - t0}
+            "chunks": chunks, "insufficient": insufficient, "seconds": time.time() - t0, "model": model}
 
 
 def print_answer(result: dict) -> None:
     """Affichage de vérification (capture section 5 : question + réponse + sources)."""
     print(f"Question : {result['question']}")
-    print(f"Modèle   : {LLM_MODEL} (Ollama, local) | temps : {result['seconds']:.0f} s\n")
+    print(f"Modèle   : {result['model']} (Ollama, local) | temps : {result['seconds']:.0f} s\n")
     print("Réponse :")
     print(textwrap.fill(result["answer"], width=100))
     print("\nSources citées :")
@@ -114,7 +141,8 @@ if __name__ == "__main__":
     parser.add_argument("question", nargs="?",
                         default="Quel est le taux de résistance de Klebsiella pneumoniae aux carbapénèmes en Tunisie ?")
     parser.add_argument("-k", type=int, default=TOP_K)
-    parser.add_argument("--model", default=LLM_MODEL, help="ex. gemma3:4b si MedGemma n'est pas installé")
+    parser.add_argument("--model", default=None,
+                        help=f"par défaut {LLM_MODEL} s'il est installé, sinon {LLM_FALLBACK}")
     args = parser.parse_args()
 
     print_answer(generate_answer(args.question, args.k, args.model))

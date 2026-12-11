@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AMR Compass — Antibiorésistance en Tunisie</title>
+<style>
+  :root {
+    --bg: #f5f7f6; --card: #ffffff; --ink: #14231f; --muted: #5b6b66; --line: #dfe6e3;
+    --teal: #0f6e56; --teal-soft: #e1f5ee; --amber: #8a5a0b; --amber-soft: #fbf1df;
+    --red: #a32d2d; --radius: 12px;
+    --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--font); }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 28px;
+           display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 38px; height: 38px; border-radius: 10px; background: var(--teal); color: #fff;
+          display: grid; place-items: center; font-size: 20px; }
+  .brand h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  .brand p { margin: 0; font-size: 12.5px; color: var(--muted); }
+  .pills { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--bg);
+          border: 1px solid var(--line); color: var(--muted); }
+  .pill b { color: var(--ink); font-weight: 600; }
+  .warning { background: var(--amber-soft); color: var(--amber); font-size: 13px; padding: 8px 28px;
+             border-bottom: 1px solid #f0dfbf; }
+  main { max-width: 1000px; margin: 0 auto; padding: 22px 20px 170px; }
+  .examples { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+  .examples span { font-size: 12.5px; color: var(--muted); align-self: center; margin-right: 4px; }
+  .chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 12px;
+          font: inherit; font-size: 13px; cursor: pointer; color: var(--ink); }
+  .chip:hover { border-color: var(--teal); color: var(--teal); }
+  .empty { text-align: center; color: var(--muted); padding: 60px 20px; }
+  .empty .big { font-size: 42px; }
+  .q { display: flex; justify-content: flex-end; margin: 18px 0 8px; }
+  .q div { background: var(--teal); color: #fff; padding: 10px 14px; border-radius: 14px 14px 4px 14px;
+           max-width: 75%; }
+  .a { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
+  .a.insufficient { background: var(--amber-soft); border-color: #f0dfbf; }
+  .answer { white-space: pre-wrap; }
+  .cite { display: inline-block; min-width: 20px; padding: 0 5px; margin: 0 1px; border-radius: 6px;
+          background: var(--teal-soft); color: var(--teal); font-size: 12px; font-weight: 600;
+          text-align: center; cursor: pointer; }
+  .sources { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .sources h4, .diag h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+                          color: var(--muted); font-weight: 600; }
+  .src { display: flex; gap: 10px; align-items: baseline; padding: 6px 8px; border-radius: 8px; font-size: 13.5px; }
+  .src.hl { background: var(--teal-soft); }
+  .src .n { color: var(--teal); font-weight: 700; }
+  .src a { color: var(--teal); white-space: nowrap; font-size: 12.5px; }
+  .meta { margin-top: 12px; font-size: 12px; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; }
+  .diag { margin-top: 14px; background: var(--bg); border-radius: 10px; padding: 12px; }
+  .chunk { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+           margin-bottom: 8px; font-size: 13px; }
+  .chunk.cited { border-color: var(--teal); }
+  .chunk-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+  .bar { width: 90px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--teal); }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 5px; background: var(--bg); color: var(--muted); }
+  .chunk p { margin: 4px 0 0; color: #34433f; max-height: 7.5em; overflow: auto; }
+  .loading { color: var(--muted); font-size: 14px; padding: 14px 0; display: flex; gap: 10px; align-items: center; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--teal); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  .error { color: var(--red); background: #fcebeb; border-radius: 10px; padding: 10px 14px; margin-top: 10px; }
+  footer.ask { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line);
+               padding: 12px 20px 14px; }
+  .ask-inner { max-width: 1000px; margin: 0 auto; }
+  .row { display: flex; gap: 10px; }
+  textarea { flex: 1; resize: none; font: inherit; padding: 10px 12px; border: 1px solid var(--line);
+             border-radius: 10px; min-height: 46px; max-height: 120px; }
+  textarea:focus { outline: 2px solid var(--teal-soft); border-color: var(--teal); }
+  button.send { background: var(--teal); color: #fff; border: 0; border-radius: 10px; padding: 0 20px;
+                font: inherit; font-weight: 600; cursor: pointer; }
+  button.send:disabled { opacity: .5; cursor: default; }
+  .controls { display: flex; gap: 18px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .controls label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .controls button { background: none; border: 0; color: var(--muted); font: inherit; cursor: pointer;
+                     text-decoration: underline; padding: 0; margin-left: auto; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<!-- React servi en local (dossier web/vendor) : l'interface fonctionne sans Internet -->
+<script src="/vendor/react.production.min.js"></script>
+<script src="/vendor/react-dom.production.min.js"></script>
+<script src="/vendor/htm.umd.js"></script>
+<script>
+const { useState, useEffect, useRef } = React;
+const html = htm.bind(React.createElement);   // htm = syntaxe proche de JSX, sans étape de compilation
+
+const EXAMPLES = [
+  "Quel est le taux de résistance de Klebsiella pneumoniae aux carbapénèmes en Tunisie ?",
+  "What share of antibiotics consumed in Tunisia belonged to the Access group in 2023?",
+  "Quels sont les axes stratégiques du plan national tunisien de lutte contre la RAM ?",
+  "Qu'est-ce qu'un antibiotique de la catégorie Reserve selon l'OMS ?",
+  "Quel est le prix d'une boîte d'amoxicilline en pharmacie à Sousse ?",
+];
+
+// Transforme "[1]" en badge cliquable dans le texte de la réponse
+function AnswerText({ text, onCite }) {
+  // Accepte aussi les groupes "[1, 2]" : un badge par numéro
+  const parts = text.split(/(\[\d+(?:\s*,\s*\d+)*\])/g);
+  return html`<div class="answer">${parts.map((p, i) => {
+    if (!/^\[\d+(?:\s*,\s*\d+)*\]$/.test(p)) return p;
+    return p.match(/\d+/g).map((n, j) => html`<span key=${i + "-" + j} class="cite" title="Voir la source" onClick=${() => onCite(+n)}>${n}</span>`);
+  })}</div>`;
+}
+
+function Turn({ turn, diagnostic }) {
+  const [hl, setHl] = useState(null);
+  if (turn.error) return html`<div class="error">⚠️ ${turn.error}</div>`;
+  const r = turn.result;
+  const cited = new Set(r.sources.map(s => s.n));
+  return html`
+    <div class=${"a" + (r.insufficient ? " insufficient" : "")}>
+      <${AnswerText} text=${r.answer} onCite=${setHl} />
+      ${r.sources.length > 0 && html`
+        <div class="sources">
+          <h4>Sources citées</h4>
+          ${r.sources.map(s => html`
+            <div key=${s.n} class=${"src" + (hl === s.n ? " hl" : "")}>
+              <span class="n">[${s.n}]</span>
+              <span>${s.title} — <b>${s.year}</b>, page ${s.page}</span>
+              ${s.pdf && html`<a href=${s.pdf} target="_blank">Ouvrir le PDF ↗</a>`}
+            </div>`)}
+        </div>`}
+      ${r.insufficient && html`<div class="meta">Aucune source citée : rien n'a été inventé.</div>`}
+      <div class="meta">
+        <span>⏱ ${r.seconds} s</span><span>🤖 ${r.model}</span>
+        <span>🎯 meilleur score ${r.best_score} (seuil ${r.min_score})</span>
+      </div>
+      ${diagnostic && html`
+        <div class="diag">
+          <h4>Mode diagnostic — Top-${r.chunks.length} chunks récupérés</h4>
+          ${r.chunks.map(c => html`
+            <div key=${c.chunk_id} class=${"chunk" + (cited.has(c.n) ? " cited" : "")}>
+              <div class="chunk-head">
+                <b>#${c.n}</b>
+                <span class="bar"><i style=${{ width: Math.max(0, c.score) * 100 + "%" }}></i></span>
+                <span>score ${c.score}</span>
+                <span class="tag">${c.doc_id}</span><span class="tag">${c.year}</span>
+                <span class="tag">p. ${c.page}</span><span class="tag">${c.type}</span>
+                ${cited.has(c.n) && html`<span class="tag" style=${{ color: "var(--teal)" }}>✓ cité</span>`}
+              </div>
+              <p>${c.content}</p>
+            </div>`)}
+        </div>`}
+    </div>`;
+}
+
+function App() {
+  const [info, setInfo] = useState(null);
+  const [history, setHistory] = useState([]);       // historique de la session
+  const [question, setQuestion] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [diagnostic, setDiagnostic] = useState(false);
+  const endRef = useRef(null);
+
+  useEffect(() => { fetch("/api/info").then(r => r.json()).then(setInfo).catch(() => {}); }, []);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [history, loading]);
+  useEffect(() => {
+    if (!loading) return;
+    setElapsed(0);
+    const t = setInterval(() => setElapsed(e => e + 1), 1000);
+    return () => clearInterval(t);
+  }, [loading]);
+
+  async function ask(text) {
+    const q = (text ?? question).trim();
+    if (q.length < 3 || loading) return;
+    setQuestion("");
+    setLoading(true);
+    const turn = { question: q };
+    try {
+      const res = await fetch("/api/ask", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Erreur serveur");
+      turn.result = data;
+    } catch (e) {
+      turn.error = e.message;
+    }
+    setHistory(h => [...h, turn]);
+    setLoading(false);
+  }
+
+  return html`
+    <header>
+      <div class="brand">
+        <div class="logo">🧭</div>
+        <div><h1>AMR Compass</h1><p>Assistant documentaire sur l'antibiorésistance en Tunisie</p></div>
+      </div>
+      ${info && html`<div class="pills">
+        <span class="pill">LLM <b>${info.llm_model}</b></span>
+        <span class="pill">Embeddings <b>${info.embed_model}</b></span>
+        <span class="pill"><b>${info.n_vectors}</b> chunks indexés</span>
+        <span class="pill">100 % local</span>
+      </div>`}
+    </header>
+    <div class="warning">⚠️ Outil éducatif d'aide à la recherche documentaire (bon usage des antibiotiques). Ne remplace pas un avis médical et ne donne aucune prescription.</div>
+
+    <main>
+      <div class="examples">
+        <span>Exemples :</span>
+        ${EXAMPLES.map(e => html`<button key=${e} class="chip" onClick=${() => ask(e)}>${e}</button>`)}
+      </div>
+
+      ${history.length === 0 && !loading && html`
+        <div class="empty"><div class="big">🧭</div>
+          Posez une question en français ou en anglais.<br/>
+          Les réponses s'appuient uniquement sur le plan national tunisien (2019), le projet MPTF (2023),
+          le Bulletin OMS (2025) et l'article EMHJ (2026), avec leurs sources.</div>`}
+
+      ${history.map((t, i) => html`
+        <div key=${i}>
+          <div class="q"><div>${t.question}</div></div>
+          <${Turn} turn=${t} diagnostic=${diagnostic} />
+        </div>`)}
+
+      ${loading && html`<div class="loading"><span class="dot"></span>
+        Recherche dans les documents et rédaction de la réponse… ${elapsed} s</div>`}
+      <div ref=${endRef}></div>
+    </main>
+
+    <footer class="ask"><div class="ask-inner">
+      <div class="row">
+        <textarea placeholder="Votre question (Entrée pour envoyer)…" value=${question}
+          onInput=${e => setQuestion(e.target.value)}
+          onKeyDown=${e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } }}></textarea>
+        <button class="send" disabled=${loading || question.trim().length < 3} onClick=${() => ask()}>Envoyer</button>
+      </div>
+      <div class="controls">
+        <label><input type="checkbox" checked=${diagnostic} onChange=${e => setDiagnostic(e.target.checked)} />
+          Mode diagnostic (afficher les chunks récupérés et leurs scores)</label>
+        ${history.length > 0 && html`<button onClick=${() => setHistory([])}>Effacer l'historique</button>`}
+      </div>
+    </div></footer>`;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(html`<${App} />`);
+</script>
+</body>
+</html>

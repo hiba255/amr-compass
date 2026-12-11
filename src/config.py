@@ -97,6 +97,7 @@ MIN_SCORE = 0.50
 # LLM servi en local par Ollama (aucune donnée ne sort du PC).
 # Plan B si MedGemma n'est pas téléchargé : "gemma3:4b" (même architecture de base).
 LLM_MODEL = "medgemma:4b"
+LLM_FALLBACK = "gemma3:4b"   # utilisé automatiquement si LLM_MODEL n'est pas installé
 LLM_OPTIONS = {
     "temperature": 0.1,   # faible = réponses factuelles, peu d'invention
     "num_ctx": 4096,      # taille de la "mémoire de lecture" (prompt + chunks)
