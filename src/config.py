@@ -53,6 +53,7 @@ CORPUS = [
         "year": 2026,
         "lang": "en",
         "url": "https://applications.emro.who.int/EMHJ/V32/05/1020-3397-2026-3205-270-277-eng.pdf",
+        "two_columns": True,   # article de revue en 2 colonnes : lecture colonne par colonne
     },
 ]
 
@@ -83,6 +84,26 @@ EMBED_BATCH_SIZE = 16  # nb de chunks envoyés à Ollama en une fois
 VECTOR_DIR = ROOT_DIR / "vector_store"
 INDEX_PATH = VECTOR_DIR / "index.faiss"          # les vecteurs
 METADATA_PATH = VECTOR_DIR / "metadata.jsonl"    # le chunk + ses métadonnées, même ordre que l'index
+
+# --- Retrieval (étape 5) -----------------------------------------------------
+# Nombre de chunks récupérés pour chaque question.
+TOP_K = 5
+# Score de similarité minimal (cosinus, entre -1 et 1) du MEILLEUR chunk.
+# En dessous, on considère que le corpus ne contient pas la réponse.
+# Calibré sur des tests réels : questions présentes ≈ 0.71, question absente ≈ 0.39.
+MIN_SCORE = 0.50
+
+# --- Génération (étape 6) ----------------------------------------------------
+# LLM servi en local par Ollama (aucune donnée ne sort du PC).
+# Plan B si MedGemma n'est pas téléchargé : "gemma3:4b" (même architecture de base).
+LLM_MODEL = "medgemma:4b"
+LLM_OPTIONS = {
+    "temperature": 0.1,   # faible = réponses factuelles, peu d'invention
+    "num_ctx": 4096,      # taille de la "mémoire de lecture" (prompt + chunks)
+    "num_predict": 400,   # longueur max de la réponse (limite le temps de génération sur CPU)
+}
+KEEP_ALIVE = "30m"        # garde le modèle chargé en mémoire 30 min entre deux questions
+INSUFFICIENT_MSG = "Information insuffisante : le corpus ne permet pas de répondre à cette question."
 
 # --- Contrôle qualité de l'extraction ----------------------------------------
 # Si moins de 3 % des mots d'une page sont des "mots outils" courants (le, de, the, of...),

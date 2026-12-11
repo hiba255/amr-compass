@@ -33,6 +33,8 @@ NOISE_PATTERNS = [
     r"^\s*Partie (I|II|III)\s*:.*$",                             # "Partie II: Plan Opérationnel"
     r"^\s*\d{3}\s*$",                                            # numéros de page EMHJ "271"
     r"^\s*Research article EMHJ.*$",                             # en-tête EMHJ
+    r"^\s*Research article\s*$",                                # en-tête EMHJ (lu en 2 colonnes)
+    r"^\s*EMHJ – Vol\..*$",
     r"^\s*Publication: Bulletin of the World Health Organization.*$",
     r"^\s*Article ID: BLT\.25\.293893\s*$",
     r"^\s*\d+ of \d+\s*$",                                       # "3 of 8"
@@ -47,6 +49,9 @@ NOISE_RE = [re.compile(p) for p in NOISE_PATTERNS]
 # En dessous, c'est souvent un simple cadre décoratif ou une grille de graphique.
 MIN_TABLE_COLS = 3
 MIN_TABLE_ROWS = 2
+
+# Lecture en 2 colonnes : écart minimal (en points) entre la colonne gauche et la droite.
+MIN_COLUMN_GAP = 15
 
 
 # ---------------------------------------------------------------------------
@@ -197,6 +202,55 @@ def _outside(bboxes):
     return keep
 
 
+def _two_column_text(page) -> str:
+    """Lit une page en 2 colonnes dans le bon ordre : colonne gauche, puis colonne droite.
+
+    Problème : la lecture standard suit chaque ligne de gauche à droite et MÉLANGE
+    les deux colonnes ("...In 2021, the resistance... consumption of penicillin...").
+    Méthode :
+      1. on regroupe les mots en lignes visuelles (même hauteur sur la page) ;
+      2. une ligne pleine largeur (titre, résumé, tableau) = un mot traverse le milieu de la page,
+         ou l'écart au milieu est petit (< MIN_COLUMN_GAP) ;
+      3. entre deux lignes pleine largeur, on écrit d'abord toute la colonne gauche,
+         puis toute la colonne droite.
+    """
+    mid = page.width / 2
+    words = sorted(page.extract_words(), key=lambda w: (round(w["top"]), w["x0"]))
+
+    rows = []                                   # lignes visuelles
+    for w in words:
+        if rows and abs(rows[-1][0]["top"] - w["top"]) <= 3:
+            rows[-1].append(w)
+        else:
+            rows.append([w])
+
+    output, left, right = [], [], []
+
+    def flush():
+        output.extend(left + right)
+        left.clear()
+        right.clear()
+
+    for row in rows:
+        row.sort(key=lambda w: w["x0"])
+        l_words = [w for w in row if w["x1"] <= mid + 3]
+        r_words = [w for w in row if w["x1"] > mid + 3]
+        crosses = any(w["x0"] < mid - 3 and w["x1"] > mid + 3 for w in row)
+        # Écart horizontal au milieu de la ligne : ~28 pt entre 2 colonnes,
+        # mais seulement 2-4 pt (un espace entre deux mots) dans une ligne pleine largeur.
+        gap = (r_words[0]["x0"] - max(w["x1"] for w in l_words)) if l_words and r_words else None
+        if crosses or (gap is not None and gap < MIN_COLUMN_GAP):   # ligne pleine largeur
+            flush()
+            output.append(" ".join(w["text"] for w in row))
+        else:
+            if l_words:
+                left.append(" ".join(w["text"] for w in l_words))
+            if r_words:
+                right.append(" ".join(w["text"] for w in r_words))
+    flush()
+    return "\n".join(output)
+
+
 def extract_text(doc: dict) -> tuple[list[dict], list[int]]:
     """Extrait les blocs (texte + lignes de tableaux) d'un document chargé par loader.py.
 
@@ -210,7 +264,11 @@ def extract_text(doc: dict) -> tuple[list[dict], list[int]]:
         for page_num, page in enumerate(pdf.pages, start=1):
             table_rows, bboxes, header = extract_tables(page, header)
 
-            raw = page.filter(_outside(bboxes)).extract_text() or ""
+            text_page = page.filter(_outside(bboxes))
+            if doc.get("two_columns"):
+                raw = _two_column_text(text_page)
+            else:
+                raw = text_page.extract_text() or ""
             if is_garbled(raw):
                 garbled_pages.append(page_num)
                 continue  # on n'indexe pas un texte illisible
