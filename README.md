@@ -1,45 +1,124 @@
-# AMR Compass 
+# AMR Compass
 
-**A RAG assistant on antimicrobial resistance (AMR) in Tunisia**, built on official public documents (Tunisian National Action Plan, WHO, EMHJ).
-It answers questions **with its sources (document + page + year)** and says when the information is not in the corpus.
+Assistant sur la résistance aux antimicrobiens (RAM) en Tunisie, en deux versions :
 
-> ⚠️ Educational tool. Not a prescribing tool.
+1. **RAG classique** (mini-projet 1) : répond à partir de 4 documents officiels, avec le document, l'année et la page.
+2. **Agentic RAG multi-sources** (mini-projet 2) : un orchestrateur choisit des agents spécialisés
+   (Documents, SQL, Web), puis un vérificateur contrôle la réponse avant de l'afficher.
 
-## Corpus
+Module Prompt Engineering & Agentic IA, 2026-2027. Le LLM tourne en local avec Ollama : aucune clé API.
 
-| Document | Year | Lang | Pages | Source |
-|---|---|---|---|---|
-| Plan d'action national de lutte contre la RAM en Tunisie 2019-2023 | 2019 | FR | 82 | [WHO NAP library](https://cdn.who.int/media/docs/default-source/antimicrobial-resistance/amr-spc-npm/nap-library/30-aout-2019-version-finale-plan-national-de-lutte-contre-l-antibioresistance.pdf) |
-| AMR MPTF Country Proposal – Tunisia | 2023 | EN | 38 | [UN MPTF](https://mptf.undp.org/sites/default/files/documents/tunisia_amr-mptf_full_country_proposal_tunisia_2023_redacted.pdf) |
-| WHO definitions for reserve antibiotics (Bull. WHO) | 2025 | EN | 8 | [WHO Bulletin](https://cdn.who.int/media/docs/default-source/bulletin/online-first/blt.25.293893.pdf) |
-| Seven-year analysis of national antibiotic consumption in Tunisia (EMHJ) | 2026 | EN | 8 | [EMHJ](https://applications.emro.who.int/EMHJ/V32/05/1020-3397-2026-3205-270-277-eng.pdf) |
+## Architecture de l'Agentic RAG (multi-agent, LangGraph)
 
-## Pipeline
+```mermaid
+flowchart TD
+    U[Utilisateur] --> G1[Garde-fou d'entrée]
+    G1 -->|refus| F[Garde-fou de sortie]
+    G1 --> O[Orchestrateur<br/>choisit les agents, réécrit la question]
+    O -->|hors périmètre| F
+    O --> D[Agent Documents<br/>retriever FAISS + reformulation]
+    O --> S[Agent SQL<br/>texte vers SQL, lecture seule, correction d'erreur]
+    O --> W[Agent Web<br/>DuckDuckGo + reformulation]
+    D --> Y[Synthèse<br/>réponse citée D1 S1 W1]
+    S --> Y
+    W --> Y
+    Y --> V[Vérificateur<br/>Reflection : contrôle et corrige]
+    V --> F
+    F --> R[Réponse + sources + trace]
+```
 
-| Step | File | Function(s) |
+| Élément | Fichier | Fonctions |
 |---|---|---|
-| 1. Loading | `src/loader.py` | `load_documents()` |
-| 2. Parsing & preprocessing | `src/parser.py` | `extract_text()`, `extract_tables()`, `clean_text()`, `is_garbled()` |
-| 3. Chunking & metadata | `src/chunker.py` | *(coming)* |
-| 4. Embeddings & indexing | `src/indexer.py` | *(coming)* |
-| 5. Retrieval | `src/retriever.py` | *(coming)* |
-| 6. Prompt & generation | `src/generator.py` | *(coming)* |
+| Graphe multi-agent, état, mémoire | `src/agentic/graph.py` | `build_graph()`, `run_agent()`, `orchestrator()`, `doc_agent()`, `sql_agent()`, `web_agent()`, `synthesizer()`, `verifier()`, `finalize()` |
+| Prompts | `src/agentic/prompts.py` | orchestrateur, SQL, reformulation, synthèse, vérificateur |
+| Outils | `src/agentic/tools.py` | `doc_search()`, `web_search()`, outils LangChain `@tool` |
+| Garde-fous | `src/agentic/guardrails.py` | `check_input()`, `clean_citations()`, `check_output()` |
+| LLM (LangChain + Ollama) | `src/agentic/llm.py` | `call_llm()`, `parse_json()` |
+| Base SQL | `src/database.py`, `db/schema.sql`, `db/seed.sql` | `build_database()`, `get_schema()`, `run_readonly_query()` |
+| Évaluation | `src/evaluate.py` | `run_comparison()`, `run_functional()`, `make_summary()` |
+| Bonus MCP | `src/mcp_server.py` | `amr_query_database`, `amr_database_schema`, `amr_search_documents` |
+| API + interface | `src/api.py`, `web/index.html` | `POST /api/agent`, `POST /api/ask` |
+
+### Base SQL (`data/amr.db`, SQLite)
+
+- `bacteries` (id, nom, gram, famille)
+- `antibiotiques` (id, molecule, classe, aware) : catégorie AWaRe de l'OMS
+- `resistances` (bacterie_id -> bacteries, antibiotique_id -> antibiotiques, annee, secteur, taux_pct, source, page)
+
+Les chiffres viennent des documents du corpus (colonnes `source` et `page`). La base est ouverte en lecture seule
+et seules les requêtes `SELECT` sont acceptées.
 
 ## Installation
 
-Requires **Python 3.10+**.
+Prérequis : Python 3.11+ et [Ollama](https://ollama.com).
 
 ```bash
+ollama pull embeddinggemma
+ollama pull medgemma:4b          # ou gemma3:4b (utilisé automatiquement si MedGemma est absent)
+
 git clone https://github.com/hiba255/amr-compass.git
 cd amr-compass
 python -m venv .venv
-# Windows : .venv\Scripts\activate   |   Linux/Mac : source .venv/bin/activate
+.venv\Scripts\activate           # Windows (macOS/Linux : source .venv/bin/activate)
 pip install -r requirements.txt
 ```
 
-## Run the steps
+## Utilisation
+
+Construire l'index des documents et la base SQL (une fois) :
 
 ```bash
-python -m src.loader    # step 1: list loaded documents
-python -m src.parser    # step 2: extract text + tables -> data/processed/blocks.jsonl
+python -m src.parser
+python -m src.chunker
+python -m src.indexer
+python -m src.database
 ```
+
+Interface web (choix RAG classique / Agentic RAG), puis ouvrir http://127.0.0.1:8000 :
+
+```bash
+python -m src.api
+```
+
+Ligne de commande :
+
+```bash
+python -m src.generator "question"                    # RAG classique
+python -m src.agentic.graph "question" "suite"        # Agentic RAG (plusieurs questions = même conversation)
+python -m src.database "SELECT * FROM bacteries"      # tester la base
+```
+
+Tests et étude comparative :
+
+```bash
+python -m src.evaluate --functional    # tests fonctionnels -> results/functional_tests.md
+python -m src.evaluate                 # comparaison RAG vs Agentic -> results/comparison.csv, summary.md, *.png
+```
+
+Serveur MCP (bonus) :
+
+```bash
+python -m src.mcp_server
+```
+
+## Mini-projet 1 : pipeline RAG classique
+
+| Étape | Fichier | Fonctions |
+|---|---|---|
+| Chargement | `src/loader.py` | `load_documents()` |
+| Parsing | `src/parser.py` | `parse_documents()`, `extract_text()`, `extract_tables()` |
+| Chunking | `src/chunker.py` | `chunk_documents()` |
+| Indexation | `src/indexer.py` | `embed_chunks()`, `build_index()`, `save_index()` |
+| Retrieval | `src/retriever.py` | `retrieve()`, `has_enough_context()` |
+| Génération | `src/generator.py` | `build_prompt()`, `generate_answer()` |
+
+Corpus (`data/raw/`) : plan national tunisien de lutte contre la RAM (2019), AMR MPTF Country Proposal Tunisia (2023),
+WHO definitions for Reserve antibiotics (2025), analyse de la consommation d'antibiotiques en Tunisie (EMHJ, 2026).
+
+## Avertissement
+
+Outil éducatif. Il ne remplace pas un avis médical et ne donne aucune prescription.
+
+## Auteur
+
+Hiba Ben Selma

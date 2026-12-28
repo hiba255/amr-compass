@@ -109,16 +109,21 @@ def generate_answer(question: str, k: int = TOP_K, model: str | None = None) -> 
     # Protection n°1 : pas assez de contexte pertinent -> on n'appelle pas le LLM
     if not has_enough_context(chunks):
         return {"question": question, "answer": INSUFFICIENT_MSG, "sources": [],
-                "chunks": chunks, "insufficient": True, "seconds": time.time() - t0, "model": model}
+                "chunks": chunks, "insufficient": True, "seconds": time.time() - t0, "model": model,
+                "llm_calls": 0, "tokens_in": 0, "tokens_out": 0}
 
     response = ollama.chat(model=model, messages=build_prompt(question, chunks),
                            options=LLM_OPTIONS, keep_alive=KEEP_ALIVE)
     answer = response["message"]["content"].strip()
+    # Mesures pour l'étude comparative (mini-projet 2) : tokens d'entrée / de sortie
+    tokens_in = int(getattr(response, "prompt_eval_count", None) or 0)
+    tokens_out = int(getattr(response, "eval_count", None) or 0)
 
     insufficient = INSUFFICIENT_MSG.split(":")[0] in answer   # le LLM a lui-même refusé
     sources = [] if insufficient else cited_sources(answer, chunks)
     return {"question": question, "answer": answer, "sources": sources,
-            "chunks": chunks, "insufficient": insufficient, "seconds": time.time() - t0, "model": model}
+            "chunks": chunks, "insufficient": insufficient, "seconds": time.time() - t0, "model": model,
+            "llm_calls": 1, "tokens_in": tokens_in, "tokens_out": tokens_out}
 
 
 def print_answer(result: dict) -> None:

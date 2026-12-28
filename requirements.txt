@@ -1,7 +1,16 @@
+# --- Mini-projet 1 : RAG classique ---
 pdfplumber==0.11.10
 langchain-text-splitters==1.2.0
 faiss-cpu==1.16.1
 numpy>=2.0
 ollama==0.6.5
-fastapi==0.167.0
-uvicorn==0.56.0
+fastapi>=0.115
+uvicorn>=0.30
+
+# --- Mini-projet 2 : Agentic RAG multi-sources ---
+langchain-core>=1.0
+langchain-ollama>=1.0
+langgraph>=1.0
+ddgs>=9.0          # recherche Web DuckDuckGo (sans clé API)
+matplotlib>=3.8    # graphiques de l'étude comparative
+mcp>=1.10          # bonus : serveur MCP

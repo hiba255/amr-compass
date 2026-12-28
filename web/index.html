@@ -121,6 +121,38 @@
   .send:disabled { opacity: .35; cursor: default; }
   .hint { max-width: 820px; margin: 8px auto 0; font-size: 11.5px; color: var(--muted); text-align: center; }
 
+  /* ---------- Mode agentique ---------- */
+  .mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--deep-2); padding: 4px;
+          border-radius: 10px; margin-top: 18px; }
+  .mode button { border: 0; background: none; color: #8fb3aa; font: inherit; font-size: 12.5px; padding: 7px 6px;
+                 border-radius: 7px; cursor: pointer; }
+  .mode button.on { background: var(--mint); color: var(--deep); font-weight: 600; }
+  .q .tag-mode { font: 600 10.5px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--accent);
+                 border: 1px solid var(--accent); border-radius: 99px; padding: 3px 7px; margin-left: 10px; vertical-align: 4px; }
+  .rewritten { font-size: 12.5px; color: var(--muted); margin: -6px 0 10px; font-style: italic; }
+  .agents { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .agents span { font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 99px; }
+  .ag-docs { background: var(--accent-soft); color: var(--accent); }
+  .ag-sql { background: #e8eefc; color: #2b4fa8; }
+  .ag-web { background: #f3e9fb; color: #7a3aa8; }
+  .src .kind { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .src.sql { grid-column: 1 / -1; }
+  .src code { font: 11.5px/1.5 var(--mono); color: #2b4fa8; white-space: pre-wrap; word-break: break-word; }
+  .mini { border-collapse: collapse; font-size: 12px; margin-top: 6px; width: 100%; }
+  .mini th, .mini td { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: left; }
+  .mini th { color: var(--muted); font-weight: 600; }
+  .src.dim { opacity: .55; }
+  .steps { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 4px; }
+  .steps summary { cursor: pointer; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+                   font-weight: 600; padding: 10px 0; }
+  .step { display: grid; grid-template-columns: 46px 130px 1fr; gap: 10px; font-size: 12.5px; padding: 5px 0;
+          border-bottom: 1px dashed var(--line); }
+  .step .t { font-family: var(--mono); color: var(--muted); font-size: 11.5px; }
+  .step b { font-weight: 600; }
+  .step code { display: block; font: 11px/1.4 var(--mono); color: #2b4fa8; margin-top: 3px; white-space: pre-wrap; }
+  .verdict { font-size: 12.5px; margin-top: 12px; padding: 8px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
+  .verdict.fix { background: var(--amber-soft); color: var(--amber); }
+
   @media (max-width: 860px) {
     #root { grid-template-columns: 1fr; }
     aside { display: none; }
@@ -215,6 +247,68 @@ function Turn({ turn, diagnostic }) {
     </div>`;
 }
 
+// Réponse de l'Agentic RAG : citations [D1] [S1] [W1], sources typées, trace des agents
+function AgentText({ text, onCite }) {
+  const re = /(\[(?:[DSW]\d+(?:\s*,\s*)?)+\])/g;
+  return html`<div class="answer">${text.split(re).map((p, i) => {
+    if (!/^\[(?:[DSW]\d+(?:\s*,\s*)?)+\]$/.test(p)) return p;
+    return p.match(/[DSW]\d+/g).map(l => html`<span key=${i + l} class="cite" title="Voir la source"
+      onClick=${() => onCite(l)}>${l}</span>`);
+  })}</div>`;
+}
+
+const AGENT_LABEL = { docs: "Agent Documents", sql: "Agent SQL", web: "Agent Web" };
+
+function AgentTurn({ turn, diagnostic }) {
+  const [hl, setHl] = useState(null);
+  if (turn.error) return html`<div class="error">⚠ ${turn.error}</div>`;
+  const r = turn.result;
+  const shown = diagnostic ? r.sources : r.sources.filter(s => s.cited);
+  const v = r.verification || {};
+  return html`
+    <div class=${"a" + (r.insufficient || r.blocked || r.out_of_scope ? " insufficient" : "")}>
+      ${r.standalone && r.standalone !== r.question && html`<div class="rewritten">Question comprise : « ${r.standalone} »</div>`}
+      ${r.agents.length > 0 && html`<div class="agents">${r.agents.map(a =>
+        html`<span key=${a} class=${"ag-" + a}>${AGENT_LABEL[a]}</span>`)}</div>`}
+      <${AgentText} text=${r.answer} onCite=${setHl} />
+
+      ${shown.length > 0 && html`
+        <div class="label">${diagnostic ? "Toutes les sources trouvées" : "Sources citées"}</div>
+        <div class="sources">
+          ${shown.map(s => html`
+            <div key=${s.label} class=${"src " + s.type + (hl === s.label ? " hl" : "") + (!s.cited ? " dim" : "")}>
+              <div class="top"><span class="n">${s.label}</span>
+                <span class="kind">${s.type === "doc" ? "Document" : s.type === "sql" ? "Base SQL" : "Web"}</span>
+                ${s.type === "doc" && html`<span class="where">${s.year} · page ${s.page}</span>`}</div>
+              <div class="title">${s.title}</div>
+              ${s.type === "doc" && s.pdf && html`<a href=${s.pdf} target="_blank">Ouvrir à la page ${s.page} →</a>`}
+              ${s.type === "web" && html`<a href=${s.url} target="_blank">${s.url.replace(/^https?:\/\//, "").slice(0, 60)} →</a>`}
+              ${s.type === "sql" && html`
+                <code>${s.sql}</code>
+                <table class="mini"><thead><tr>${s.columns.map(c => html`<th key=${c}>${c}</th>`)}</tr></thead>
+                  <tbody>${s.rows.slice(0, 12).map((row, i) => html`<tr key=${i}>${row.map((x, j) =>
+                    html`<td key=${j}>${x === null ? "" : String(x)}</td>`)}</tr>`)}</tbody></table>`}
+            </div>`)}
+        </div>`}
+
+      ${v.correct === false && html`<div class="verdict fix">Vérificateur : ${v.problemes || "réponse corrigée"}</div>`}
+      ${v.correct === true && !v.skipped && diagnostic && html`<div class="verdict">Vérificateur : réponse validée face aux sources</div>`}
+
+      ${diagnostic && html`<div class="meta">
+        <span>temps <b>${r.seconds} s</b></span><span>appels LLM <b>${r.llm_calls}</b></span>
+        <span>tokens <b>${r.tokens_in}</b> in / <b>${r.tokens_out}</b> out</span><span>modèle <b>${r.model}</b></span>
+      </div>`}
+
+      <details class="steps" open=${diagnostic}>
+        <summary>Étapes des agents (${r.trace.length})</summary>
+        ${r.trace.map(t => html`<div key=${t.step} class="step">
+          <span class="t">${t.t}s</span><b>${t.agent}</b>
+          <span>${t.action}${t.detail ? " — " + t.detail : ""}${t.sql && html`<code>${t.sql}</code>`}</span>
+        </div>`)}
+      </details>
+    </div>`;
+}
+
 function App() {
   const [info, setInfo] = useState(null);
   const [history, setHistory] = useState([]);       // historique de la session
@@ -222,7 +316,16 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [diagnostic, setDiagnostic] = useState(false);
+  const [mode, setMode] = useState("agent");          // "agent" (Agentic RAG) ou "rag" (RAG classique)
+  const [threadId, setThreadId] = useState(() => "t-" + Math.random().toString(36).slice(2));
   const endRef = useRef(null);
+
+  function clearHistory() {
+    fetch("/api/agent/reset", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ thread_id: threadId }) }).catch(() => {});
+    setThreadId("t-" + Math.random().toString(36).slice(2));
+    setHistory([]);
+  }
 
   useEffect(() => { fetch("/api/info").then(r => r.json()).then(setInfo).catch(() => {}); }, []);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [history, loading]);
@@ -238,11 +341,11 @@ function App() {
     if (q.length < 3 || loading) return;
     setQuestion("");
     setLoading(true);
-    const turn = { question: q };
+    const turn = { question: q, mode };
     try {
-      const res = await fetch("/api/ask", {
+      const res = await fetch(mode === "agent" ? "/api/agent" : "/api/ask", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: q }),
+        body: JSON.stringify(mode === "agent" ? { question: q, thread_id: threadId } : { question: q }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Erreur serveur");
@@ -258,6 +361,15 @@ function App() {
     <aside>
       <div class="brand"><${Logo} /><div><h1>AMR Compass</h1><small>Antibiorésistance · Tunisie</small></div></div>
 
+      <div class="mode">
+        <button class=${mode === "agent" ? "on" : ""} onClick=${() => setMode("agent")}>Agentic RAG</button>
+        <button class=${mode === "rag" ? "on" : ""} onClick=${() => setMode("rag")}>RAG classique</button>
+      </div>
+
+      <div class="side-title">Sources</div>
+      <div class="doc"><b>Base SQL de surveillance</b><span>bactéries · antibiotiques · résistances</span></div>
+      <div class="doc"><b>Recherche Web</b><span>informations récentes (DuckDuckGo)</span></div>
+
       <div class="side-title">Corpus documentaire</div>
       ${CORPUS.map(d => html`
         <a key=${d.file} class="doc" href=${"/corpus/" + d.file} target="_blank">
@@ -265,7 +377,7 @@ function App() {
         </a>`)}
 
       <div class="status">
-        <div class="live"><i></i> 100 % local · hors ligne</div>
+        <div class="live"><i></i> LLM 100 % local</div>
         ${diagnostic && html`
           <div><span>LLM</span><b>${info ? info.llm_model : "…"}</b></div>
           <div><span>Embeddings</span><b>${info ? info.embed_model : "…"}</b></div>
@@ -275,33 +387,39 @@ function App() {
         <label class="toggle" onClick=${() => setDiagnostic(d => !d)}>
           Mode diagnostic <span class=${"switch" + (diagnostic ? " on" : "")}></span>
         </label>
-        ${history.length > 0 && html`<button class="clear" onClick=${() => setHistory([])}>Effacer l'historique</button>`}
+        ${history.length > 0 && html`<button class="clear" onClick=${clearHistory}>Nouvelle conversation</button>`}
       </div>
     </aside>
 
     <section class="main">
-      <div class="notice"><b></b> Aide à la recherche documentaire sur le bon usage des antibiotiques —
+      <div class="notice"><b>Outil éducatif.</b> Aide à la recherche documentaire sur le bon usage des antibiotiques —
         ne remplace pas un avis médical et ne donne aucune prescription.</div>
 
       <div class="thread"><div class="inner">
         ${history.length === 0 && !loading && html`
           <div class="hero">
-            <div class="kicker">Assistant documentaire RAG</div>
+            <div class="kicker">${mode === "agent" ? "Agentic RAG multi-sources" : "Assistant documentaire RAG"}</div>
             <h2>Interrogez les rapports sur la <em>résistance aux antibiotiques</em> en Tunisie.</h2>
-            <p></p>
+            <p>${mode === "agent"
+              ? "Un orchestrateur choisit les bons agents (documents officiels, base SQL de surveillance, Web), puis un vérificateur contrôle la réponse avant de l'afficher, avec toutes ses sources."
+              : "Chaque réponse est tirée uniquement des documents officiels du corpus, avec le document, l'année et la page exacte. Si l'information n'y est pas, l'assistant le dit."}</p>
             <div class="facts">
-              
+              <div class="fact"><b>${mode === "agent" ? "3" : "4"}</b><span>${mode === "agent" ? "sources : documents, SQL, Web" : "documents officiels (2019–2026)"}</span></div>
+              <div class="fact"><b>100 %</b><span>LLM local : la question ne sort que pour le Web</span></div>
+              <div class="fact"><b>FR · EN</b><span>questions dans les deux langues</span></div>
             </div>
           </div>`}
 
         ${history.map((t, i) => html`
           <div key=${i}>
-            <div class="q">${t.question}</div>
-            <${Turn} turn=${t} diagnostic=${diagnostic} />
+            <div class="q">${t.question}<span class="tag-mode">${t.mode === "agent" ? "agentic" : "rag"}</span></div>
+            ${t.mode === "agent" ? html`<${AgentTurn} turn=${t} diagnostic=${diagnostic} />`
+                                 : html`<${Turn} turn=${t} diagnostic=${diagnostic} />`}
           </div>`)}
 
         ${loading && html`<div class="loading"><span class="pulse"><i></i><i></i><i></i></span>
-          Recherche dans les documents et rédaction de la réponse… ${elapsed} s</div>`}
+          ${mode === "agent" ? "Les agents cherchent dans les documents, la base SQL et le Web…"
+                             : "Recherche dans les documents et rédaction de la réponse…"} ${elapsed} s</div>`}
         <div ref=${endRef}></div>
       </div></div>
 
@@ -312,7 +430,7 @@ function App() {
             onKeyDown=${e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } }}></textarea>
           <button class="send" title="Envoyer" disabled=${loading || question.trim().length < 3} onClick=${ask}><${SendIcon} /></button>
         </div>
-        <div class="hint"></div>
+        <div class="hint">Entrée pour envoyer · Maj + Entrée pour aller à la ligne</div>
       </div>
     </section>`;
 }

@@ -110,3 +110,25 @@ INSUFFICIENT_MSG = "Information insuffisante : le corpus ne permet pas de répon
 # Si moins de 3 % des mots d'une page sont des "mots outils" courants (le, de, the, of...),
 # le texte est probablement illisible (problème d'encodage de police).
 GARBLED_THRESHOLD = 0.03
+
+# =============================================================================
+# MINI-PROJET 2 : AGENTIC RAG MULTI-SOURCES
+# =============================================================================
+
+# --- Base SQL (source n°2) ----------------------------------------------------
+DB_DIR = ROOT_DIR / "db"
+DB_PATH = ROOT_DIR / "data" / "amr.db"          # fichier SQLite créé par src/database.py
+SQL_MAX_ROWS = 50                                # garde-fou : nb max de lignes renvoyées
+
+# --- Recherche Web (source n°3) -----------------------------------------------
+WEB_MAX_RESULTS = 5
+WEB_TIMEOUT = 15                                 # secondes
+
+# --- Agents ---------------------------------------------------------------------
+# Même LLM que le RAG classique, pour une comparaison dans des conditions comparables.
+AGENT_MODEL = LLM_MODEL
+AGENT_OPTIONS = {"temperature": 0.0, "num_ctx": 4096, "num_predict": 500}
+MAX_RETRIES = 1            # reformulations max par agent quand le résultat est insuffisant
+MAX_REFLECTIONS = 1        # corrections max par le Vérificateur (Reflection)
+MAX_HISTORY_TURNS = 3      # mémoire conversationnelle : nb d'échanges gardés dans le prompt
+MAX_QUESTION_CHARS = 500
