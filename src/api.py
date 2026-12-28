@@ -4,6 +4,8 @@ api.py — Serveur web d'AMR Compass (FastAPI).
 Rôle : exposer le pipeline RAG à l'interface React (dossier web/).
   - GET  /             -> la page web (web/index.html)
   - POST /api/ask      -> pose une question : réponse + sources + chunks (mode diagnostic)
+  - POST /api/agent    -> Agentic RAG multi-sources (mini-projet 2) : réponse + sources + trace
+  - POST /api/agent/reset -> efface la mémoire d'une conversation
   - GET  /api/info     -> infos système (modèles, nombre de vecteurs, seuil)
   - GET  /corpus/...   -> les PDF du corpus (pour ouvrir une source à la bonne page)
 
@@ -22,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from src.config import CORPUS, EMBED_MODEL, MIN_SCORE, RAW_DIR, ROOT_DIR, TOP_K
+from src.agentic.graph import GRAPH, run_agent
 from src.generator import generate_answer, resolve_model
 from src.retriever import _get_index, format_source
 
@@ -80,6 +83,34 @@ def ask(q: Question):
         "sources": [c for c in chunks if c["chunk_id"] in cited],
         "chunks": chunks,   # mode diagnostic : les Top-k récupérés, cités ou non
     }
+
+
+class AgentQuestion(BaseModel):
+    question: str = Field(..., min_length=1, max_length=2000)   # le garde-fou d'entrée vérifie la longueur
+    thread_id: str = Field(..., min_length=1, max_length=100)    # identifiant de conversation (mémoire)
+
+
+@app.post("/api/agent")
+def agent(q: AgentQuestion):
+    try:
+        result = run_agent(q.question, q.thread_id)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Erreur de l'agent (Ollama lancé ?) : {exc}")
+    for s in result["sources"]:
+        if s["type"] == "doc" and s["doc_id"] in PDF_FILES:
+            s["pdf"] = f"/corpus/{PDF_FILES[s['doc_id']]}#page={s['page']}"
+    return result
+
+
+@app.post("/api/agent/reset")
+def agent_reset(q: dict):
+    """Efface la mémoire conversationnelle d'un thread."""
+    tid = str(q.get("thread_id", ""))
+    try:
+        GRAPH.checkpointer.delete_thread(tid)
+    except Exception:
+        pass
+    return {"ok": True}
 
 
 if __name__ == "__main__":
